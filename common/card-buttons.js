@@ -69,8 +69,8 @@
             }
 
             .tcg-card-actions--compact .tcg-card-action {
-                width: 24px;
-                height: 24px;
+                width: 26px;
+                height: 26px;
                 border-radius: 4px;
                 color: #888;
                 opacity: 1;
@@ -82,8 +82,8 @@
             }
 
             .tcg-card-actions--compact .tcg-card-action svg {
-                width: 15px;
-                height: 15px;
+                width: 20px;
+                height: 20px;
                 stroke-width: 1.8;
             }
         `;
