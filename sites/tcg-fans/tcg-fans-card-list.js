@@ -1,14 +1,16 @@
 // ==UserScript==
-// @name         TCG Fans - Personalización de colección
+// @name         TCG Fans - Personalización de colección v2
 // @namespace    local.tcgfans
-// @version      1.1
+// @version      2.1
 // @description  Tres columnas, imágenes grandes y precios en USD
 // @match        https://tcg.fans/pokemon/*
 // @run-at       document-idle
-// @grant        none
-// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/currency.js
-// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/card-utils.js
-// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/card-buttons.js
+// @grant        GM_xmlhttpRequest
+// @grant        GM_setClipboard
+// @connect      dolarapi.com
+// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/currency.js?v=1
+// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/card-utils.js?v=1
+// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/card-buttons.js?v=1
 // ==/UserScript==
 
 (() => {
@@ -16,10 +18,8 @@
 
     const tableSelector = "#singles-product-table";
 
-    // Evitar ejecuciones duplicadas
     if (window.__tcgCombined) return;
 
-    // Esperar a que aparezca la tabla
     const waitForTable = new MutationObserver(() => {
         const table = document.querySelector(tableSelector);
         if (!table) return;
@@ -185,7 +185,42 @@
         // BOTONES COMPARTIDOS
         // =====================================================
 
-        TCGCardButtons.add(table);
+        function processCardButtons(root = document) {
+            if (!root || !root.querySelectorAll) return;
+
+            const selector = ".listing-details";
+
+            const cards = [];
+
+            if (root.nodeType === 1 && root.matches(selector)) {
+                cards.push(root);
+            }
+
+            root.querySelectorAll(selector).forEach(card => {
+                cards.push(card);
+            });
+
+            cards.forEach(card => {
+                const name = card.querySelector(".name a");
+                const set = card.querySelector(".set");
+
+                if (
+                    !name ||
+                    !set ||
+                    card.querySelector(".tcg-card-actions")
+                ) return;
+
+                const actions = TCGCardButtons.create({
+                    getName: () => name.textContent.trim(),
+                    buttons: ["copy", "pricecharting", "pkmngg"],
+                    variant: "default"
+                });
+
+                set.insertAdjacentElement("afterend", actions);
+            });
+        }
+
+        processCardButtons(table);
 
 
         // =====================================================
@@ -263,7 +298,6 @@
             try {
                 const value = await TCGCurrency.arsToUsd(amount);
 
-                // Verificar nuevamente el estado después de esperar la API
                 if (!el.isConnected) return;
 
                 const currentToggle = document.querySelector(
@@ -393,8 +427,7 @@
                         applySpacing(node);
                         disableCardLinks(node);
                         openImagesInNewTab(node);
-
-                        TCGCardButtons.add(node);
+                        processCardButtons(node);
                     });
                 }
             }

@@ -1,6 +1,7 @@
 /**
  * TCG Shared Utils - Card Buttons
- * Botones para copiar y buscar cartas.
+ * Crea botones reutilizables para copiar y buscar cartas.
+ * No decide dónde insertar los botones.
  */
 
 (function () {
@@ -22,31 +23,32 @@
 
         style.textContent = `
             .tcg-card-actions {
-                display: flex !important;
-                align-items: center !important;
-                gap: 10px !important;
-                margin-top: 5px !important;
-                margin-bottom: 4px !important;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                margin-top: 5px;
+                margin-bottom: 4px;
             }
 
             .tcg-card-action {
-                display: inline-flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                width: 30px !important;
-                height: 30px !important;
-                padding: 0 !important;
-                border: none !important;
-                border-radius: 5px !important;
-                background: transparent !important;
-                color: inherit !important;
-                cursor: pointer !important;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 30px;
+                height: 30px;
+                padding: 0;
+                border: none;
+                border-radius: 5px;
+                background: transparent;
+                color: inherit;
+                cursor: pointer;
                 opacity: 0.75;
+                transition: background 0.15s, opacity 0.15s;
             }
 
             .tcg-card-action:hover {
                 opacity: 1;
-                background: rgba(128, 128, 128, 0.12) !important;
+                background: rgba(128, 128, 128, 0.12);
             }
 
             .tcg-card-action svg {
@@ -57,6 +59,32 @@
                 stroke-width: 1.7;
                 stroke-linecap: round;
                 stroke-linejoin: round;
+            }
+
+            /* Variante compacta */
+            .tcg-card-actions--compact {
+                gap: 5px;
+                margin: 0;
+                white-space: nowrap;
+            }
+
+            .tcg-card-actions--compact .tcg-card-action {
+                width: 20px;
+                height: 20px;
+                border-radius: 4px;
+                color: #888;
+                opacity: 1;
+            }
+
+            .tcg-card-actions--compact .tcg-card-action:hover {
+                background: rgba(128, 128, 128, 0.18);
+                color: #fff;
+            }
+
+            .tcg-card-actions--compact .tcg-card-action svg {
+                width: 15px;
+                height: 15px;
+                stroke-width: 1.8;
             }
         `;
 
@@ -84,58 +112,49 @@
     }
 
     // =========================================================
-    // AGREGAR BOTONES
+    // CREAR CONTENEDOR DE BOTONES
     // =========================================================
 
     /**
-     * Agrega botones a las cartas.
+     * Crea un contenedor con los botones solicitados.
      *
-     * root: elemento donde buscar las cartas.
-     * options.selectors: selectores personalizados.
+     * options:
+     *   getName: función que devuelve el nombre de la carta.
+     *   buttons: botones a mostrar.
+     *   variant: "default" o "compact".
      *
-     * Retorna la cantidad de cartas modificadas.
+     * Botones disponibles:
+     *   copy
+     *   pricecharting
+     *   pkmngg
+     *
+     * Retorna un elemento DOM.
+     * No lo inserta automáticamente en la página.
      */
-    TCGCardButtons.add = function (root = document, options = {}) {
+    TCGCardButtons.create = function (options = {}) {
 
-        if (!root || !root.querySelectorAll) return 0;
-
-        const selectors = {
-            card: ".listing-details",
-            name: ".name a",
-            set: ".set",
-            container: ".tcg-card-actions",
-            ...(options.selectors || {})
-        };
+        const {
+            getName = () => "",
+            buttons = ["copy", "pricecharting", "pkmngg"],
+            variant = "default"
+        } = options;
 
         injectStyles();
 
-        const cards = [];
+        const actions = document.createElement("div");
 
-        if (root.nodeType === 1 && root.matches(selectors.card)) {
-            cards.push(root);
+        actions.className = "tcg-card-actions";
+
+        if (variant === "compact") {
+            actions.classList.add("tcg-card-actions--compact");
         }
 
-        root.querySelectorAll(selectors.card).forEach(card => {
-            cards.push(card);
-        });
+        // -----------------------------------------------------
+        // COPIAR NOMBRE
+        // -----------------------------------------------------
 
-        let added = 0;
+        if (buttons.includes("copy")) {
 
-        cards.forEach(details => {
-
-            if (details.querySelector(selectors.container)) return;
-
-            const nameLink = details.querySelector(selectors.name);
-            const setElement = details.querySelector(selectors.set);
-
-            if (!nameLink || !setElement) return;
-
-            const cardName = nameLink.textContent.trim();
-
-            const actions = document.createElement("div");
-            actions.className = "tcg-card-actions";
-
-            // BOTÓN COPIAR
             const copyButton = createButton(
                 "Copiar nombre de la carta",
                 `<rect x="8" y="8" width="13" height="13" rx="2"/>
@@ -147,13 +166,35 @@
                 event.stopPropagation();
 
                 try {
-                    await navigator.clipboard.writeText(cardName);
+                    const name = String(getName() || "").trim();
+
+                    if (!name) return;
+
+                    await GM_setClipboard(name);
+
+                    copyButton.title = "¡Copiado!";
+
+                    setTimeout(() => {
+                        copyButton.title = "Copiar nombre de la carta";
+                    }, 1200);
+
                 } catch (error) {
-                    console.error("Error al copiar el nombre:", error);
+                    console.error(
+                        "[TCG Card Buttons] Error al copiar:",
+                        error
+                    );
                 }
             });
 
-            // BOTÓN PRICECHARTING
+            actions.appendChild(copyButton);
+        }
+
+        // -----------------------------------------------------
+        // PRICECHARTING
+        // -----------------------------------------------------
+
+        if (buttons.includes("pricecharting")) {
+
             const priceChartingButton = createButton(
                 "Buscar en PriceCharting",
                 `<circle cx="10.5" cy="10.5" r="6.5"/>
@@ -164,7 +205,11 @@
                 event.preventDefault();
                 event.stopPropagation();
 
-                const query = TCGCardUtils.normalizeCardName(cardName);
+                const name = String(getName() || "").trim();
+
+                if (!name) return;
+
+                const query = TCGCardUtils.normalizeCardName(name);
 
                 const url =
                     "https://www.pricecharting.com/search-products" +
@@ -175,7 +220,15 @@
                 window.open(url, "_blank", "noopener,noreferrer");
             });
 
-            // BOTÓN PKMN.GG
+            actions.appendChild(priceChartingButton);
+        }
+
+        // -----------------------------------------------------
+        // PKMN.GG
+        // -----------------------------------------------------
+
+        if (buttons.includes("pkmngg")) {
+
             const pkmnButton = createButton(
                 "Buscar en pkmn.gg",
                 `<circle cx="12" cy="12" r="9"/>
@@ -188,7 +241,11 @@
                 event.preventDefault();
                 event.stopPropagation();
 
-                const query = TCGCardUtils.normalizeCardName(cardName);
+                const name = String(getName() || "").trim();
+
+                if (!name) return;
+
+                const query = TCGCardUtils.normalizeCardName(name);
 
                 const url =
                     "https://www.pkmn.gg/search?q=" +
@@ -197,18 +254,10 @@
                 window.open(url, "_blank", "noopener,noreferrer");
             });
 
-            actions.append(
-                copyButton,
-                priceChartingButton,
-                pkmnButton
-            );
+            actions.appendChild(pkmnButton);
+        }
 
-            setElement.insertAdjacentElement("afterend", actions);
-
-            added++;
-        });
-
-        return added;
+        return actions;
     };
 
     window.TCGCardButtons = TCGCardButtons;
