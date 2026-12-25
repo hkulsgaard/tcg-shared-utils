@@ -1,4 +1,3 @@
-
 /**
  * TCG Shared Utils - Currency
  * Conversión ARS - USD utilizando dólar blue venta.
@@ -88,10 +87,7 @@
     }
 
     function formatUSD(amount) {
-        return new Intl.NumberFormat("es-AR", {
-            style: "currency",
-            currency: "USD"
-        }).format(amount);
+        return `${Number(amount).toFixed(2)} USD`;
     }
 
     function formatARS(amount) {
