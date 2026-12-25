@@ -6,9 +6,9 @@
 // @match        https://tcg.fans/pokemon/*
 // @run-at       document-idle
 // @grant        none
-// @require      https://raw.githubusercontent.com/USUARIO/tcg-shared-utils/master/common/currency.js
-// @require      https://raw.githubusercontent.com/USUARIO/tcg-shared-utils/master/common/card-utils.js
-// @require      https://raw.githubusercontent.com/USUARIO/tcg-shared-utils/master/common/card-buttons.js
+// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/currency.js
+// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/card-utils.js
+// @require      https://raw.githubusercontent.com/hkulsgaard/tcg-shared-utils/refs/heads/master/common/card-buttons.js
 // ==/UserScript==
 
 (() => {

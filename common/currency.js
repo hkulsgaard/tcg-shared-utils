@@ -1,107 +1,106 @@
-/**
- * TCG Shared Utils - Currency
- * Conversión ARS / USD utilizando dólar blue venta.
- */
 
 (function () {
     "use strict";
 
-    if (window.TCGCurrency) return;
-
-    const API_URL = "https://dolarapi.com/v1/dolares";
-    const CACHE_DURATION = 2 * 60 * 1000;
+    const API_URL = "https://dolarapi.com/v1/dolares/blue";
+    const CACHE_DURATION = 5 * 60 * 60 * 1000;
 
     let cachedRate = null;
-    let lastFetch = 0;
+    let cacheTimestamp = 0;
     let ratePromise = null;
 
-    const TCGCurrency = {};
-
-    /**
-     * Obtiene la cotización del dólar blue (venta).
-     */
-    TCGCurrency.getExchangeRate = async function () {
+    function getExchangeRate() {
         const now = Date.now();
 
         if (
             cachedRate !== null &&
-            now - lastFetch < CACHE_DURATION
+            now - cacheTimestamp < CACHE_DURATION
         ) {
-            return cachedRate;
+            return Promise.resolve(cachedRate);
         }
 
-        if (ratePromise) return ratePromise;
+        if (ratePromise) {
+            return ratePromise;
+        }
 
-        ratePromise = (async () => {
-            try {
-                const response = await fetch(API_URL, {
-                    cache: "no-store"
-                });
+        ratePromise = new Promise((resolve, reject) => {
+            GM_xmlhttpRequest({
+                method: "GET",
+                url: API_URL,
+                timeout: 10000,
 
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
+                onload(response) {
+                    try {
+                        if (response.status !== 200) {
+                            throw new Error(
+                                `HTTP ${response.status}`
+                            );
+                        }
+
+                        const data = JSON.parse(response.responseText);
+                        const rate = Number(data.venta);
+
+                        if (!Number.isFinite(rate) || rate <= 0) {
+                            throw new Error("Cotización inválida");
+                        }
+
+                        cachedRate = rate;
+                        cacheTimestamp = Date.now();
+
+                        resolve(rate);
+                    } catch (error) {
+                        reject(error);
+                    }
+                },
+
+                onerror() {
+                    reject(
+                        new Error("Error de conexión con DolarAPI")
+                    );
+                },
+
+                ontimeout() {
+                    reject(
+                        new Error("Timeout consultando DolarAPI")
+                    );
                 }
-
-                const dolares = await response.json();
-                const blue = dolares.find(d => d.casa === "blue");
-
-                if (
-                    !blue ||
-                    !Number.isFinite(Number(blue.venta)) ||
-                    Number(blue.venta) <= 0
-                ) {
-                    throw new Error("Cotización blue no disponible");
-                }
-
-                cachedRate = Number(blue.venta);
-                lastFetch = Date.now();
-
-                return cachedRate;
-
-            } finally {
-                ratePromise = null;
-            }
-        })();
+            });
+        }).finally(() => {
+            ratePromise = null;
+        });
 
         return ratePromise;
-    };
+    }
 
-    /**
-     * Convierte ARS a USD.
-     */
-    TCGCurrency.arsToUsd = async function (amount) {
-        const rate = await TCGCurrency.getExchangeRate();
+    async function arsToUsd(amount) {
+        const rate = await getExchangeRate();
         return Number(amount) / rate;
-    };
+    }
 
-    /**
-     * Convierte USD a ARS.
-     */
-    TCGCurrency.usdToArs = async function (amount) {
-        const rate = await TCGCurrency.getExchangeRate();
+    async function usdToArs(amount) {
+        const rate = await getExchangeRate();
         return Number(amount) * rate;
-    };
+    }
 
-    /**
-     * Formatea USD.
-     */
-    TCGCurrency.formatUSD = function (amount) {
-        return new Intl.NumberFormat("en-US", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        }).format(amount);
-    };
-
-    /**
-     * Formatea ARS.
-     */
-    TCGCurrency.formatARS = function (amount) {
+    function formatUSD(amount) {
         return new Intl.NumberFormat("es-AR", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
+            style: "currency",
+            currency: "USD"
         }).format(amount);
+    }
+
+    function formatARS(amount) {
+        return new Intl.NumberFormat("es-AR", {
+            style: "currency",
+            currency: "ARS"
+        }).format(amount);
+    }
+
+    window.TCGCurrency = {
+        getExchangeRate,
+        arsToUsd,
+        usdToArs,
+        formatUSD,
+        formatARS
     };
-
-    window.TCGCurrency = TCGCurrency;
-
 })();
