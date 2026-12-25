@@ -87,7 +87,7 @@
     }
 
     function formatUSD(amount) {
-        return `${Number(amount).toFixed(2)} USD`;
+        return Number(amount).toFixed(2);
     }
 
     function formatARS(amount) {
